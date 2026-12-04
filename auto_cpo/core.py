@@ -40,7 +40,7 @@ def find_fastq_dirs(config, check_symlinks_complete=True):
     nextseq_run_id_regex = "\\d{6}_VH\\d{5}_\\d+_[A-Z0-9]{9}"
     gridion_run_id_regex = "\\d{8}_\\d{4}_X[1-5]_[A-Z0-9]+_[a-z0-9]{8}"
     promethion_run_id_regex = "\\d{8}_\\d{4}_P\\dS_\\d+-[A-Z0-9]_[A-Z0-9]+_[a-z0-9]{8}"
-    
+    i100_run_id_regex = "\\d{8}_SH\\d{5}_\\d+_[A-Z0-9]{10}-[A-Z0-9]{3}"
 
     fastq_by_run_dir = config['fastq_by_run_dir']
     subdirs = os.scandir(fastq_by_run_dir)
@@ -54,12 +54,14 @@ def find_fastq_dirs(config, check_symlinks_complete=True):
         matches_nextseq_regex = re.match(nextseq_run_id_regex, run_id)
         matches_gridion_regex = re.match(gridion_run_id_regex, run_id)
         matches_promethion_regex = re.match(promethion_run_id_regex, run_id)
+        matches_i100_regex = re.match(i100_run_id_regex, run_id)
 
         matches_sequencing_run_id_format = any([
             matches_miseq_regex,
             matches_nextseq_regex,
             matches_gridion_regex,
-            matches_promethion_regex
+            matches_promethion_regex,
+            matches_i100_regex
         ])
 
         if check_symlinks_complete:
@@ -72,6 +74,7 @@ def find_fastq_dirs(config, check_symlinks_complete=True):
             "nextseq": bool(matches_nextseq_regex),
             "gridion": bool(matches_gridion_regex),
             "promethion": bool(matches_promethion_regex),
+            "i100": bool(matches_i100_regex)
         }
 
         conditions_checked = {
@@ -93,6 +96,8 @@ def find_fastq_dirs(config, check_symlinks_complete=True):
             if matches_miseq_regex:
                 run["instrument_type"] = "illumina"
             elif matches_nextseq_regex:
+                run["instrument_type"] = "illumina"
+            elif matches_i100_regex:
                 run["instrument_type"] = "illumina"
             elif matches_gridion_regex:
                 run["instrument_type"] = "nanopore"
