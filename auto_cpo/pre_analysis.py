@@ -238,6 +238,32 @@ def pre_analysis_plasmid_assembly(config, pipeline, run, analysis_mode):
     return pipeline
     
 
+def pre_analysis_autocycler_nf(config, pipeline, run, analysis_mode):
+    """
+    Prepare the BCCDC-PHL/autocycler-nf analysis pipeline for nanopore-only reads.
+    """
+    sequencing_run_id = run['sequencing_run_id']
+    pipeline_short_name = pipeline['name'].split('/')[1]
+    pipeline_minor_version = ''.join(pipeline['version'].rsplit('.', 1)[0])
+
+    base_analysis_outdir = config['analysis_output_dir']
+    run_analysis_outdir = os.path.join(base_analysis_outdir, sequencing_run_id, analysis_mode)
+    pipeline_output_dirname = '-'.join([pipeline_short_name, pipeline_minor_version, 'output'])
+    pipeline_analysis_output_dir = os.path.join(run_analysis_outdir, pipeline_output_dirname)
+    samplesheet_path = os.path.join(
+        run_analysis_outdir,
+        'samplesheets',
+        sequencing_run_id + '_autocycler-nf_samplesheet.csv'
+    )
+
+    pipeline['parameters']['input'] = samplesheet_path
+    pipeline['parameters']['collect_outputs'] = None
+    pipeline['parameters']['collected_outputs_prefix'] = sequencing_run_id
+    pipeline['parameters']['outdir'] = pipeline_analysis_output_dir
+
+    return pipeline
+
+
 def pre_analysis_mlst_nf(config, pipeline, run, analysis_mode):
     """
     Prepare the BCCDC-PHL/mlst-nf analysis pipeline for execution.
@@ -299,6 +325,7 @@ def pre_analysis_plasmid_screen(config, pipeline, run, analysis_mode):
     )
 
     pipeline['parameters']['samplesheet_input'] = samplesheet_path
+    pipeline['parameters']['mode'] = 'long_reads' if analysis_mode == 'nanopore' else 'short_reads'
     pipeline['parameters']['outdir'] = pipeline_analysis_output_dir
 
     return pipeline
@@ -346,7 +373,7 @@ def prepare_analysis(config, pipeline, run, analysis_mode):
     log_path = os.path.abspath(os.path.join(pipeline_output_dir, sequencing_run_id + '_' + pipeline_short_name + '_nextflow.log'))
     pipeline['parameters']['log_path'] = log_path
 
-    analysis_dependencies_complete = check_analysis_dependencies_complete(pipeline, run, run_analysis_outdir, analysis_mode)
+    analysis_dependencies_complete = check_analysis_dependencies_complete(config, pipeline, run, analysis_mode)
     if not analysis_dependencies_complete:
         logging.info(json.dumps({"event_type": "analysis_dependencies_incomplete", "pipeline_name": pipeline_name, "sequencing_run_id": sequencing_run_id}))
         return None
@@ -361,6 +388,8 @@ def prepare_analysis(config, pipeline, run, analysis_mode):
         return pre_analysis_routine_assembly(config, pipeline, run, analysis_mode)
     elif pipeline_name == 'BCCDC-PHL/plasmid-assembly':
         return pre_analysis_plasmid_assembly(config, pipeline, run, analysis_mode)
+    elif pipeline_name == 'BCCDC-PHL/autocycler-nf':
+        return pre_analysis_autocycler_nf(config, pipeline, run, analysis_mode)
     elif pipeline_name == 'BCCDC-PHL/mlst-nf':
         return pre_analysis_mlst_nf(config, pipeline, run, analysis_mode)
     elif pipeline_name == 'BCCDC-PHL/plasmid-screen':
