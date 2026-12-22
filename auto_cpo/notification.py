@@ -102,7 +102,9 @@ def _collect_email_data(analysis_dir):
     email_data['sequencing_run_id'] = sequencing_run_id
     
     sample_qc_summary_path = Path(os.path.join(analysis_dir, f"{sequencing_run_id}_auto-cpo_sample_qc_summary.csv"))
-    sample_qc_summary_by_library_id = parsers.parse_auto_cpo_sample_qc_summary(sample_qc_summary_path)
+    sample_qc_summary_by_library_id = {}
+    if sample_qc_summary_path.exists():
+        sample_qc_summary_by_library_id = parsers.parse_auto_cpo_sample_qc_summary(sample_qc_summary_path)
 
     libraries_by_library_id = {}
     for library_id, sample_qc in sample_qc_summary_by_library_id.items():
@@ -144,7 +146,9 @@ def _collect_email_data(analysis_dir):
         'taxon-abundance-v0.1-output',
         f"{sequencing_run_id}_S_bracken_abundances_top_5.csv"
     ))
-    taxon_abundance_top_5_by_library_id = parsers.parse_bracken_abundances_top_5(taxon_abundance_top_5_path)
+    taxon_abundance_top_5_by_library_id = {}
+    if taxon_abundance_top_5_path.exists():
+        taxon_abundance_top_5_by_library_id = parsers.parse_bracken_abundances_top_5(taxon_abundance_top_5_path)
 
     for library_id, taxon_abundance_top_5 in taxon_abundance_top_5_by_library_id.items():
         most_abundant_species = taxon_abundance_top_5['abundance_1_name']

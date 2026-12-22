@@ -3,6 +3,7 @@
     "analysis_output_dir": "/path/to/analysis_by_run",
     "analysis_work_dir": "/path/to/auto-cpo-work",
     "conda_cache_dir": "/path/to/.conda/envs",
+    "nanopore_analysis_mode": "hybrid",
     "notification": {
 	"system_config_file": "/path/to/config.json",
 	"recipient_email_addresses": [
@@ -149,6 +150,63 @@
 		"parameters": {
                     "samplesheet_input": null,
 		    "pre_assembled": null,
+		    "mob_db": "/path/to/mob-suite_db",
+		    "outdir": null
+		}
+	    }
+	],
+	"nanopore": [
+	    {
+		"name": "BCCDC-PHL/basic-nanopore-qc",
+		"version": "v0.1.0",
+		"dependencies": null,
+		"parameters": {
+		    "fastq_input": null,
+		    "prefix": null,
+		    "outdir": null
+		}
+	    },
+	    {
+		"name": "BCCDC-PHL/autocycler-nf",
+		"version": "v0.1.0",
+		"dependencies": [
+		    {
+			"pipeline_name": "BCCDC-PHL/basic-nanopore-qc",
+			"pipeline_version": "v0.1.0"
+		    }
+		],
+		"parameters": {
+		    "input": null,
+		    "read_type": "ont_r10",
+		    "outdir": null
+		}
+	    },
+	    {
+		"name": "BCCDC-PHL/mlst-nf",
+		"version": "v0.1.4",
+		"dependencies": [
+		    {
+			"pipeline_name": "BCCDC-PHL/autocycler-nf",
+			"pipeline_version": "v0.1.0"
+		    }
+		],
+		"parameters": {
+		    "assembly_input": null,
+		    "outdir": null
+		}
+	    },
+	    {
+		"name": "BCCDC-PHL/plasmid-screen",
+		"version": "v1.0.0",
+		"dependencies": [
+		    {
+			"pipeline_name": "BCCDC-PHL/autocycler-nf",
+			"pipeline_version": "v0.1.0"
+		    }
+		],
+		"parameters": {
+		    "samplesheet_input": null,
+		    "mode": null,
 		    "mob_db": "/path/to/mob-suite_db",
 		    "outdir": null
 		}

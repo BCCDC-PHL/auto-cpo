@@ -63,7 +63,8 @@ def main():
                     if run['instrument_type'] == 'illumina':
                         core.analyze_run(config, run, "short")
                     elif run['instrument_type'] == 'nanopore':
-                        core.analyze_run(config, run, "hybrid")
+                        nanopore_analysis_mode = config['nanopore_analysis_mode']
+                        core.analyze_run(config, run, nanopore_analysis_mode)
                 if quit_when_safe:
                     exit(0)
             scan_complete_timestamp = datetime.datetime.now()

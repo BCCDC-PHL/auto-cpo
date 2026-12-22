@@ -222,42 +222,57 @@ def post_analysis_basic_nanopore_qc(config, pipeline, run, analysis_mode):
     samplesheets_dir = os.path.join(analysis_run_output_dir, 'samplesheets')
     os.makedirs(samplesheets_dir, exist_ok=True)
 
-    assembly_samplesheet_path = os.path.join(samplesheets_dir, sequencing_run_id + '_plasmid-assembly_samplesheet.csv')
     fastq_by_run_dir = config['fastq_by_run_dir']
     run_fastq_dir = os.path.join(fastq_by_run_dir, sequencing_run_id)
-    assembly_samplesheet_fieldnames = [
-        'ID',
-        'R1',
-        'R2',
-        'LONG',
-    ]
-    with open(assembly_samplesheet_path, 'w') as f:
-        writer = csv.DictWriter(f, fieldnames=assembly_samplesheet_fieldnames, dialect='unix', quoting=csv.QUOTE_MINIMAL, extrasaction='ignore')
-        writer.writeheader()
-        for library_id, qc_stats in basic_qc_stats_by_library.items():
-            r1_fastq_glob = os.path.join(fastq_by_run_dir, '*', library_id + '_R1*.fastq.gz')
-            r2_fastq_glob = os.path.join(fastq_by_run_dir, '*', library_id + '_R2*.fastq.gz')
-            rl_fastq_glob = os.path.join(run_fastq_dir, library_id + '*_RL.fastq.gz')
-            r1_fastq_files = glob.glob(r1_fastq_glob)
-            r2_fastq_files = glob.glob(r2_fastq_glob)
-            rl_fastq_files = glob.glob(rl_fastq_glob)
-            if len(r1_fastq_files) == 0 or len(r2_fastq_files) == 0 or len(rl_fastq_files) == 0:
-                logging.warning(json.dumps({
-                    "event_type": "fastq_files_not_found",
-                    "sequencing_run_id": sequencing_run_id,
-                    "library_id": library_id,
-                    "r1_fastq_glob": r1_fastq_glob,
-                    "r2_fastq_glob": r2_fastq_glob,
-                    "rl_fastq_glob": rl_fastq_glob
-                }))
-                continue
-            samplesheet_record = {
-                'ID': library_id,
-                'R1': os.path.abspath(r1_fastq_files[-1]),
-                'R2': os.path.abspath(r2_fastq_files[-1]),
-                'LONG': os.path.abspath(rl_fastq_files[-1]),
-            }
-            writer.writerow(samplesheet_record)
+
+    if analysis_mode == 'nanopore':
+        assembly_samplesheet_path = os.path.join(samplesheets_dir, sequencing_run_id + '_autocycler-nf_samplesheet.csv')
+        assembly_samplesheet_fieldnames = ['sample', 'fastq_long']
+        with open(assembly_samplesheet_path, 'w') as f:
+            writer = csv.DictWriter(f, fieldnames=assembly_samplesheet_fieldnames, dialect='unix', quoting=csv.QUOTE_MINIMAL, extrasaction='ignore')
+            writer.writeheader()
+            for library_id in basic_qc_stats_by_library:
+                rl_fastq_glob = os.path.join(run_fastq_dir, library_id + '*_RL.fastq.gz')
+                rl_fastq_files = glob.glob(rl_fastq_glob)
+                if len(rl_fastq_files) != 1:
+                    logging.warning(json.dumps({
+                        'event_type': 'fastq_files_not_found',
+                        'sequencing_run_id': sequencing_run_id,
+                        'library_id': library_id,
+                        'rl_fastq_glob': rl_fastq_glob,
+                        'rl_fastq_files': rl_fastq_files,
+                    }))
+                    continue
+                writer.writerow({'sample': library_id, 'fastq_long': os.path.abspath(rl_fastq_files[0])})
+    else:
+        assembly_samplesheet_path = os.path.join(samplesheets_dir, sequencing_run_id + '_plasmid-assembly_samplesheet.csv')
+        assembly_samplesheet_fieldnames = ['ID', 'R1', 'R2', 'LONG']
+        with open(assembly_samplesheet_path, 'w') as f:
+            writer = csv.DictWriter(f, fieldnames=assembly_samplesheet_fieldnames, dialect='unix', quoting=csv.QUOTE_MINIMAL, extrasaction='ignore')
+            writer.writeheader()
+            for library_id in basic_qc_stats_by_library:
+                r1_fastq_glob = os.path.join(fastq_by_run_dir, '*', library_id + '_R1*.fastq.gz')
+                r2_fastq_glob = os.path.join(fastq_by_run_dir, '*', library_id + '_R2*.fastq.gz')
+                rl_fastq_glob = os.path.join(run_fastq_dir, library_id + '*_RL.fastq.gz')
+                r1_fastq_files = glob.glob(r1_fastq_glob)
+                r2_fastq_files = glob.glob(r2_fastq_glob)
+                rl_fastq_files = glob.glob(rl_fastq_glob)
+                if len(r1_fastq_files) == 0 or len(r2_fastq_files) == 0 or len(rl_fastq_files) == 0:
+                    logging.warning(json.dumps({
+                        'event_type': 'fastq_files_not_found',
+                        'sequencing_run_id': sequencing_run_id,
+                        'library_id': library_id,
+                        'r1_fastq_glob': r1_fastq_glob,
+                        'r2_fastq_glob': r2_fastq_glob,
+                        'rl_fastq_glob': rl_fastq_glob,
+                    }))
+                    continue
+                writer.writerow({
+                    'ID': library_id,
+                    'R1': os.path.abspath(r1_fastq_files[-1]),
+                    'R2': os.path.abspath(r2_fastq_files[-1]),
+                    'LONG': os.path.abspath(rl_fastq_files[-1]),
+                })
     
     return None
 
@@ -385,10 +400,11 @@ def post_analysis_routine_assembly(config, pipeline, run, analysis_mode):
                 break
 
     plasmid_screen_samplesheet_fieldnames = [
-        'ID',
-        'R1',
-        'R2',
-        'ASSEMBLY',
+        'sample',
+        'fastq_1',
+        'fastq_2',
+        'assembly',
+        'fastq_long',
     ]
 
     plasmid_screen_samplesheet_path = os.path.join(samplesheets_dir, sequencing_run_id + '_plasmid-screen_samplesheet.csv')
@@ -396,7 +412,15 @@ def post_analysis_routine_assembly(config, pipeline, run, analysis_mode):
         writer = csv.DictWriter(f, fieldnames=plasmid_screen_samplesheet_fieldnames, dialect='unix', quoting=csv.QUOTE_MINIMAL, extrasaction='ignore')
         writer.writeheader()
         for record in plasmid_screen_samplesheet:
-            writer.writerow(record)
+            sample_id = record['ID']
+            assembly = record.get('ASSEMBLY')
+            writer.writerow({
+                'sample': sample_id,
+                'fastq_1': record.get('R1', ''),
+                'fastq_2': record.get('R2', ''),
+                'assembly': assembly,
+                'fastq_long': '',
+            })
 
     return None
 
@@ -480,10 +504,11 @@ def post_analysis_plasmid_assembly(config, pipeline, run, analysis_mode):
 
     plasmid_screen_samplesheet_path = os.path.join(samplesheets_dir, sequencing_run_id + '_plasmid-screen_samplesheet.csv')
     plasmid_screen_samplesheet_fieldnames = [
-        'ID',
-        'R1',
-        'R2',
-        'ASSEMBLY',
+        'sample',
+        'fastq_1',
+        'fastq_2',
+        'assembly',
+        'fastq_long',
     ]
     with open(plasmid_assembly_samplesheet_path, 'r') as assembly_samplesheet_f:
         assembly_samplesheet_reader = csv.DictReader(assembly_samplesheet_f)
@@ -514,11 +539,88 @@ def post_analysis_plasmid_assembly(config, pipeline, run, analysis_mode):
                     }))
                     continue
                 plasmid_screen_samplesheet_writer.writerow({
-                    'ID': sample_id,
-                    'R1': reads_r1,
-                    'R2': reads_r2,
-                    'ASSEMBLY': assembly,
+                    'sample': sample_id,
+                    'fastq_1': reads_r1,
+                    'fastq_2': reads_r2,
+                    'assembly': assembly,
+                    'fastq_long': row.get('LONG', ''),
                 })
+
+    return None
+
+
+def post_analysis_autocycler_nf(config, pipeline, run, analysis_mode):
+    """Collect nanopore assemblies and prepare MLST and plasmid-screen inputs."""
+    sequencing_run_id = run['sequencing_run_id']
+    analysis_run_output_dir = os.path.join(config['analysis_output_dir'], sequencing_run_id, analysis_mode)
+    analysis_pipeline_output_dir = pipeline.get('parameters', {}).get('outdir', None)
+
+    assemblies_dir = os.path.join(analysis_run_output_dir, 'assemblies')
+    os.makedirs(assemblies_dir, exist_ok=True)
+
+    assembly_paths = glob.glob(os.path.join(analysis_pipeline_output_dir, 'assemblies', '*_autocycler_long.fa'))
+    if len(assembly_paths) == 0:
+        assembly_paths = glob.glob(os.path.join(analysis_pipeline_output_dir, 'BC*', 'BC*_autocycler_long.fa'))
+    if len(assembly_paths) == 0:
+        logging.warning(json.dumps({
+            'event_type': 'no_nanopore_assemblies_found',
+            'sequencing_run_id': sequencing_run_id,
+            'analysis_pipeline_output_dir': analysis_pipeline_output_dir,
+        }))
+        return None
+
+    mlst_records = []
+    plasmid_records = []
+    run_fastq_dir = os.path.join(config['fastq_by_run_dir'], sequencing_run_id)
+
+    for assembly_path in assembly_paths:
+        assembly_path = os.path.abspath(assembly_path)
+        assembly_basename = os.path.basename(assembly_path)
+        sample_id = assembly_basename.split('_')[0]
+        assembly_symlink_path = os.path.join(assemblies_dir, assembly_basename)
+        try:
+            os.symlink(assembly_path, assembly_symlink_path)
+        except OSError:
+            logging.warning(json.dumps({
+                'event_type': 'symlink_nanopore_assembly_failed',
+                'sequencing_run_id': sequencing_run_id,
+                'assembly_path': assembly_path,
+                'assembly_symlink_path': assembly_symlink_path,
+            }))
+
+        long_fastq_files = glob.glob(os.path.join(run_fastq_dir, sample_id + '*_RL.fastq.gz'))
+        if len(long_fastq_files) != 1:
+            logging.warning(json.dumps({
+                'event_type': 'nanopore_fastq_not_found',
+                'sequencing_run_id': sequencing_run_id,
+                'sample_id': sample_id,
+                'long_fastq_files': long_fastq_files,
+            }))
+            continue
+
+        mlst_records.append({'ID': sample_id, 'ASSEMBLY': assembly_symlink_path})
+        plasmid_records.append({
+            'sample': sample_id,
+            'fastq_1': '',
+            'fastq_2': '',
+            'assembly': assembly_symlink_path,
+            'fastq_long': os.path.abspath(long_fastq_files[0]),
+        })
+
+    samplesheets_dir = os.path.join(analysis_run_output_dir, 'samplesheets')
+    os.makedirs(samplesheets_dir, exist_ok=True)
+
+    mlst_samplesheet_path = os.path.join(samplesheets_dir, sequencing_run_id + '_mlst-nf_samplesheet.csv')
+    with open(mlst_samplesheet_path, 'w') as f:
+        writer = csv.DictWriter(f, fieldnames=['ID', 'ASSEMBLY'], dialect='unix', quoting=csv.QUOTE_MINIMAL, extrasaction='ignore')
+        writer.writeheader()
+        writer.writerows(mlst_records)
+
+    plasmid_samplesheet_path = os.path.join(samplesheets_dir, sequencing_run_id + '_plasmid-screen_samplesheet.csv')
+    with open(plasmid_samplesheet_path, 'w') as f:
+        writer = csv.DictWriter(f, fieldnames=['sample', 'fastq_1', 'fastq_2', 'assembly', 'fastq_long'], dialect='unix', quoting=csv.QUOTE_MINIMAL, extrasaction='ignore')
+        writer.writeheader()
+        writer.writerows(plasmid_records)
 
     return None
 
@@ -640,6 +742,8 @@ def post_analysis(config, pipeline, run, analysis_mode):
         return post_analysis_routine_assembly(config, pipeline, run, analysis_mode)
     elif pipeline_name == 'BCCDC-PHL/plasmid-assembly':
         return post_analysis_plasmid_assembly(config, pipeline, run, analysis_mode)
+    elif pipeline_name == 'BCCDC-PHL/autocycler-nf':
+        return post_analysis_autocycler_nf(config, pipeline, run, analysis_mode)
     elif pipeline_name == 'BCCDC-PHL/mlst-nf':
         return post_analysis_mlst_nf(config, pipeline, run, analysis_mode)
     elif pipeline_name == 'BCCDC-PHL/plasmid-screen':
